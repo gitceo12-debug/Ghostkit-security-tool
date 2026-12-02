@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GHOSTKIT - Security Toolkit</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#020a05;--panel:#04140a;--fg:#39ff8a;--dim:#1c8a4d;--warn:#ffb020;--bad:#ff4d5e;--line:#0f4d2b;--txt:#c9ffe0;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:"Share Tech Mono",ui-monospace,Menlo,Consolas,monospace;font-size:15px;line-height:1.5}
+canvas{position:fixed;inset:0;width:100%;height:100%;opacity:.18;pointer-events:none}
+.wrap{position:relative;max-width:920px;margin:0 auto;padding:16px}
+h1{margin:4px 0 2px;font-size:clamp(24px,6vw,38px);color:var(--fg);text-shadow:0 0 12px var(--fg);font-weight:400;letter-spacing:.06em}
+.sub{color:var(--dim);margin:0 0 14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+nav button,.btn{background:none;border:1px solid var(--line);color:var(--fg);font:inherit;padding:7px 12px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+nav button:hover,.btn:hover,nav button:focus-visible,.btn:focus-visible{border-color:var(--fg);outline:0}
+section{display:none;border:1px solid var(--line);background:var(--panel);padding:16px;box-shadow:0 0 30px rgba(57,255,138,.08) inset}
+section.on{display:block}
+label{display:block;color:var(--dim);margin:12px 0 4px}
+textarea,input[type=text],input[type=password],select{width:100%;background:#010603;border:1px solid var(--line);color:var(--fg);font:inherit;font-size:16px;padding:9px}
+textarea{min-height:90px;resize:vertical}
+textarea:focus,input:focus,select:focus{outline:0;border-color:var(--fg)}
+.out{margin-top:10px;border:1px dashed var(--line);padding:10px;white-space:pre-wrap;word-break:break-all;min-height:40px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.meter{height:10px;background:#010603;border:1px solid var(--line);margin-top:10px}
+.meter i{display:block;height:100%;width:0;transition:width .25s,background .25s}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}
+.stat{border:1px solid var(--line);padding:8px 10px}.stat small{display:block;color:var(--dim)}
+.ok{color:var(--fg)}.warn{color:var(--warn)}.bad{color:var(--bad)}.dim{color:var(--dim)}
+ul{margin:8px 0;padding-left:20px}
+.drop{border:1px dashed var(--dim);padding:18px;text-align:center;color:var(--dim);cursor:pointer}
+.drop.hov{border-color:var(--fg);color:var(--fg)}
+.pw{display:flex;gap:8px;margin-top:6px}.pw code{flex:1;border:1px solid var(--line);padding:6px 8px;word-break:break-all;color:var(--fg)}
+input[type=range]{accent-color:#39ff8a;width:100%}
+.chk{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;color:var(--txt)}
+.foot{color:var(--dim);margin-top:14px;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div class="wrap">
+<h1>GHOSTKIT</h1>
+<p class="sub">Defensive security toolkit. 100% local: no uploads, no network calls.</p>
+<nav role="tablist" id="tabs"></nav>
+
+<section id="audit"><label for="pw">Password to audit (never sent anywhere)</label>
+<input type="password" id="pw" autocomplete="off" placeholder="type a password...">
+<div class="row"><label class="chk"><input type="checkbox" id="show"> show</label></div>
+<div class="meter"><i id="mt"></i></div>
+<div class="grid" id="st"></div><div class="out" id="tips">Waiting for input...</div></section>
+
+<section id="gen"><label for="len">Length: <span id="lv">20</span></label>
+<input type="range" id="len" min="8" max="64" value="20">
+<div class="row" id="sets"></div>
+<div class="row"><button class="btn" id="gb">GENERATE</button><span class="dim">uses crypto.getRandomValues, no modulo bias</span></div>
+<div id="gl"></div></section>
+
+<section id="hash"><div class="drop" id="dz" tabindex="0">Drop a file here or click to pick one (verify downloads)</div>
+<input type="file" id="fi" hidden>
+<label for="ht">...or hash text</label><textarea id="ht" placeholder="text to hash"></textarea>
+<label for="exp">Expected hash (optional, to verify)</label><input type="text" id="exp" autocomplete="off" spellcheck="false">
+<div class="out" id="ho">Results appear here.</div>
+<p class="foot">Windows equivalent: <code>Get-FileHash .\file.exe -Algorithm SHA256</code></p></section>
+
+<section id="enc"><label for="ei">Input</label><textarea id="ei"></textarea>
+<div class="row" id="eb"></div><div class="out" id="eo"></div></section>
+
+<section id="jwt"><label for="ji">Paste a JWT</label><textarea id="ji" placeholder="eyJhbGciOi..."></textarea>
+<div class="out" id="jo">Decoded header and payload appear here. Signature is NOT verified.</div></section>
+
+<section id="id"><label for="ii">Paste a hash to identify</label><input type="text" id="ii" autocomplete="off" spellcheck="false">
+<div class="out" id="io">Candidates appear here.</div></section>
+
+<p class="foot">For auditing your own accounts and systems. Not a substitute for a password manager.</p>
+</div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var TABS=[['audit','Password audit'],['gen','Generator'],['hash','Hash and verify'],['enc','Encode/decode'],['jwt','JWT decoder'],['id','Hash ID']];
+var nav=$('tabs');
+function pick(id){TABS.forEach(function(t){$(t[0]).classList.toggle('on',t[0]===id)});[].forEach.call(nav.children,function(b){b.setAttribute('aria-selected',b.dataset.id===id)})}
+TABS.forEach(function(t){var b=document.createElement('button');b.textContent=t[1];b.dataset.id=t[0];b.setAttribute('role','tab');b.onclick=function(){pick(t[0]);location.hash=t[0]};nav.appendChild(b)});
+pick(TABS.some(function(t){return '#'+t[0]===location.hash})?location.hash.slice(1):'audit');
+
+/* rain */
+var c=$('rain'),x=c.getContext('2d'),fs=16,cols,dr;
+function sz(){c.width=innerWidth;c.height=innerHeight;cols=Math.ceil(c.width/fs);dr=[];for(var i=0;i<cols;i++)dr[i]=Math.random()*-60}
+sz();addEventListener('resize',sz);
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(function(){x.fillStyle='rgba(2,10,5,.1)';x.fillRect(0,0,c.width,c.height);x.fillStyle='#39ff8a';x.font=fs+'px monospace';for(var i=0;i<cols;i++){x.fillText(Math.random()<.5?'0':'1',i*fs,dr[i]*fs);if(dr[i]*fs>c.height&&Math.random()>.97)dr[i]=0;dr[i]++}},60);
+
+/* helpers */
+function copy(t,b){try{navigator.clipboard.writeText(t).then(function(){var o=b.textContent;b.textContent='COPIED';setTimeout(function(){b.textContent=o},900)},function(){})}catch(e){}}
+function fmt(s){if(s<1)return 'instantly';var u=[['years',31557600],['days',86400],['hours',3600],['minutes',60],['seconds',1]];
+if(s>3.15e16)return 'longer than the age of the universe';
+if(s>=3.15576e9)return (s/3.15576e7).toExponential(1)+' years';
+for(var i=0;i<u.length;i++){if(s>=u[i][1])return Math.round(s/u[i][1]).toLocaleString()+' '+u[i][0]}return 'instantly'}
+
+/* audit */
+var COMMON=['password','123456','12345678','qwerty','abc123','letmein','monkey','dragon','111111','iloveyou','admin','welcome','login','princess','sunshine','football','master','shadow','passw0rd','trustno1','000000','123123','654321','superman','qazwsx','michael','batman','starwars','hello','freedom'];
+var SEQ=['abcdefghijklmnopqrstuvwxyz','0123456789','qwertyuiopasdfghjklzxcvbnm'];
+function audit(p){
+  var pool=0;if(/[a-z]/.test(p))pool+=26;if(/[A-Z]/.test(p))pool+=26;if(/\d/.test(p))pool+=10;if(/[ -\/:-@\[-`{-~]/.test(p))pool+=33;if(/[^\x00-\x7f]/.test(p))pool+=100;
+  var bits=p.length*Math.log2(Math.max(pool,2)),notes=[];
+  var low=p.toLowerCase(),base=low.replace(/[^a-z]/g,'').replace(/0/g,'o');
+  if(COMMON.some(function(w){return low===w||low.replace(/\d+$/,'')===w})){bits=Math.min(bits,12);notes.push(['bad','Matches a very common password. It is cracked in seconds.'])}
+  else if(COMMON.some(function(w){return low.indexOf(w)>-1})){bits-=15;notes.push(['warn','Contains a common password word.'])}
+  var uniq=new Set(p.split('')).size;if(p.length>4&&uniq/p.length<.5){bits-=p.length*.8;notes.push(['warn','Lots of repeated characters.'])}
+  var hasSeq=false;SEQ.forEach(function(s){for(var i=0;i<=s.length-4;i++){var q=s.substr(i,4);if(low.indexOf(q)>-1||low.indexOf(q.split('').reverse().join(''))>-1)hasSeq=true}});
+  if(hasSeq){bits-=12;notes.push(['warn','Contains a keyboard or alphabet sequence like abcd, 1234 or qwer.'])}
+  if(/(19|20)\d\d/.test(p)){bits-=6;notes.push(['warn','Contains a year, which is a common guess.'])}
+  if(/^[A-Za-z][a-z]+\d{1,4}[!@#$%.]?$/.test(p)){bits-=10;notes.push(['warn','Word + digits + symbol is the first pattern attackers try.'])}
+  if(p.length<12)notes.push(['warn','Under 12 characters. Aim for 14 or more.']);
+  if(p.length>=16)notes.push(['ok','Good length.']);
+  if(pool<62&&p.length<16)notes.push(['warn','Mix in more character types, or just make it longer.']);
+  bits=Math.max(0,bits);return {bits:bits,notes:notes,pool:pool,base:base};
+}
+function renderAudit(){
+  var p=$('pw').value,mt=$('mt'),st=$('st'),tp=$('tips');
+  if(!p){mt.style.width='0';st.innerHTML='';tp.textContent='Waiting for input...';return}
+  var r=audit(p),pct=Math.min(100,r.bits/100*100),col=r.bits<40?'var(--bad)':r.bits<60?'var(--warn)':'var(--fg)';
+  mt.style.width=pct+'%';mt.style.background=col;
+  var avg=Math.pow(2,r.bits)/2;
+  var verdict=r.bits<28?'VERY WEAK':r.bits<40?'WEAK':r.bits<60?'FAIR':r.bits<80?'STRONG':'EXCELLENT';
+  st.innerHTML='';
+  [['Verdict',verdict],['Entropy',r.bits.toFixed(1)+' bits'],['Length',p.length+' chars'],['Charset size',r.pool],['Online attack (1k/s)',fmt(avg/1e3)],['Offline fast hash (10B/s)',fmt(avg/1e10)]].forEach(function(a){var d=document.createElement('div');d.className='stat';var s=document.createElement('small');s.textContent=a[0];d.appendChild(s);d.appendChild(document.createTextNode(a[1]));st.appendChild(d)});
+  tp.innerHTML='';var ul=document.createElement('ul');
+  r.notes.forEach(function(n){var li=document.createElement('li');li.className=n[0];li.textContent=n[1];ul.appendChild(li)});
+  if(!r.notes.length){var li=document.createElement('li');li.className='ok';li.textContent='No obvious weak patterns found.';ul.appendChild(li)}
+  tp.appendChild(ul);
+}
+$('pw').oninput=renderAudit;$('show').onchange=function(){$('pw').type=this.checked?'text':'password'};
+
+/* generator */
+var SETS=[['lower','abcdefghijklmnopqrstuvwxyz',1],['upper','ABCDEFGHIJKLMNOPQRSTUVWXYZ',1],['digits','0123456789',1],['symbols','!@#$%^&*()-_=+[]{};:,.?/',1],['no look-alikes (0 O l 1 I)','',0]];
+SETS.forEach(function(s,i){var l=document.createElement('label');l.className='chk';var c=document.createElement('input');c.type='checkbox';c.checked=!!s[2]||false;c.id='s'+i;if(i===4)c.checked=true;l.appendChild(c);l.appendChild(document.createTextNode(' '+s[0]));$('sets').appendChild(l)});
+$('len').oninput=function(){$('lv').textContent=this.value};
+function rnd(n){var b=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(b)}while(b[0]>=lim);return b[0]%n}
+function gen(){
+  var pools=[],i;for(i=0;i<4;i++)if($('s'+i).checked)pools.push(SETS[i][1]);
+  var gl=$('gl');gl.innerHTML='';
+  if(!pools.length){gl.textContent='Pick at least one character set.';return}
+  var amb=$('s4').checked?/[0Ol1I]/g:null;
+  pools=pools.map(function(p){return amb?p.replace(amb,''):p});
+  var all=pools.join(''),L=+$('len').value;
+  for(var k=0;k<5;k++){
+    var ch=pools.map(function(p){return p[rnd(p.length)]});
+    while(ch.length<L)ch.push(all[rnd(all.length)]);
+    for(var j=ch.length-1;j>0;j--){var m=rnd(j+1),t=ch[j];ch[j]=ch[m];ch[m]=t}
+    var pw=ch.slice(0,L).join(''),row=document.createElement('div'),cd=document.createElement('code'),b=document.createElement('button');
+    row.className='pw';cd.textContent=pw;b.className='btn';b.textContent='COPY';b.onclick=function(p,bt){return function(){copy(p,bt)}}(pw,b);
+    row.appendChild(cd);row.appendChild(b);gl.appendChild(row);
+  }
+  var d=document.createElement('p');d.className='foot';d.textContent='Entropy: ~'+(L*Math.log2(all.length)).toFixed(0)+' bits';gl.appendChild(d);
+}
+$('gb').onclick=gen;gen();
+
+/* hash */
+var ALGS=['SHA-1','SHA-256','SHA-384','SHA-512'];
+function hx(buf){return [].map.call(new Uint8Array(buf),function(b){return b.toString(16).padStart(2,'0')}).join('')}
+async function doHash(buf,label){
+  var o=$('ho'),e=$('exp').value.trim().toLowerCase().replace(/\s/g,''),res=[label],hit=null;
+  for(var i=0;i<ALGS.length;i++){var h=hx(await crypto.subtle.digest(ALGS[i],buf));res.push(ALGS[i].padEnd(8)+h);if(e&&h===e)hit=ALGS[i]}
+  if(e)res.push('',hit?'MATCH ('+hit+'). File is intact.':'NO MATCH. Do not trust this file if the expected hash came from the publisher.');
+  o.textContent=res.join('\n');o.className='out '+(e?(hit?'ok':'bad'):'');
+}
+var last=null;
+async function fromFile(f){if(!f)return;$('ho').textContent='Hashing '+f.name+'...';var b=await f.arrayBuffer();last=function(){return doHash(b,f.name+' ('+f.size.toLocaleString()+' bytes)')};last()}
+var dz=$('dz'),fi=$('fi');dz.onclick=function(){fi.click()};dz.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fi.click()}};
+fi.onchange=function(){fromFile(fi.files[0])};
+dz.ondragover=function(e){e.preventDefault();dz.classList.add('hov')};dz.ondragleave=function(){dz.classList.remove('hov')};
+dz.ondrop=function(e){e.preventDefault();dz.classList.remove('hov');fromFile(e.dataTransfer.files[0])};
+$('ht').oninput=function(){var v=this.value;last=function(){return doHash(new TextEncoder().encode(v),'text ('+v.length+' chars)')};v?last():($('ho').textContent='Results appear here.')};
+$('exp').oninput=function(){if(last)last()};
+
+/* encode/decode */
+function u8(s){return new TextEncoder().encode(s)}
+function b64e(s){var a=u8(s),r='';a.forEach(function(b){r+=String.fromCharCode(b)});return btoa(r)}
+function b64d(s){var r=atob(s.replace(/-/g,'+').replace(/_/g,'/').replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(r,function(c){return c.charCodeAt(0)}))}
+var OPS=[
+['Base64 enc',b64e],['Base64 dec',b64d],
+['Hex enc',function(s){return [].map.call(u8(s),function(b){return b.toString(16).padStart(2,'0')}).join(' ')}],
+['Hex dec',function(s){var m=s.replace(/0x|\s|,/g,'').match(/../g)||[];return new TextDecoder().decode(Uint8Array.from(m,function(h){return parseInt(h,16)}))}],
+['URL enc',encodeURIComponent],['URL dec',decodeURIComponent],
+['Binary enc',function(s){return [].map.call(u8(s),function(b){return b.toString(2).padStart(8,'0')}).join(' ')}],
+['Binary dec',function(s){return new TextDecoder().decode(Uint8Array.from(s.trim().split(/\s+/),function(b){return parseInt(b,2)}))}],
+['ROT13',function(s){return s.replace(/[a-z]/gi,function(c){var b=c<='Z'?65:97;return String.fromCharCode((c.charCodeAt(0)-b+13)%26+b)})}],
+['Reverse',function(s){return Array.from(s).reverse().join('')}]];
+OPS.forEach(function(o){var b=document.createElement('button');b.className='btn';b.textContent=o[0];b.onclick=function(){var out=$('eo');try{out.textContent=o[1]($('ei').value);out.className='out'}catch(e){out.textContent='Error: input is not valid for '+o[0];out.className='out bad'}};$('eb').appendChild(b)});
+var cb=document.createElement('button');cb.className='btn';cb.textContent='COPY OUTPUT';cb.onclick=function(){copy($('eo').textContent,cb)};$('eb').appendChild(cb);
+
+/* jwt */
+$('ji').oninput=function(){
+  var o=$('jo'),t=this.value.trim();if(!t){o.textContent='Decoded header and payload appear here. Signature is NOT verified.';o.className='out';return}
+  var p=t.split('.');if(p.length!==3){o.textContent='A JWT has 3 dot-separated parts. Found '+p.length+'.';o.className='out bad';return}
+  try{
+    var h=JSON.parse(b64d(p[0])),pl=JSON.parse(b64d(p[1])),w=[],now=Date.now()/1000;
+    if(String(h.alg).toLowerCase()==='none')w.push('[!] alg is "none": unsigned token, never accept this.');
+    if(/^HS/.test(h.alg))w.push('[i] HMAC signed: the secret must be long and random.');
+    if(pl.exp){var d=new Date(pl.exp*1000).toISOString();w.push(pl.exp<now?'[!] EXPIRED at '+d:'[ok] expires '+d)}else w.push('[!] no exp claim: token never expires.');
+    if(pl.iat)w.push('[i] issued '+new Date(pl.iat*1000).toISOString());
+    if(pl.nbf&&pl.nbf>now)w.push('[!] not valid yet (nbf in the future)');
+    o.textContent='HEADER\n'+JSON.stringify(h,null,2)+'\n\nPAYLOAD\n'+JSON.stringify(pl,null,2)+'\n\nCHECKS\n'+w.join('\n')+'\n\nSignature length: '+p[2].length+' chars (not verified here)';
+    o.className='out';
+  }catch(e){o.textContent='Could not decode: not valid Base64URL JSON.';o.className='out bad'}
+};
+
+/* hash id */
+$('ii').oninput=function(){
+  var v=this.value.trim(),o=$('io'),r=[];if(!v){o.textContent='Candidates appear here.';return}
+  var isHex=/^[0-9a-f]+$/i.test(v),n=v.length;
+  if(isHex){var m={32:'MD5, NTLM (Windows), MD4',40:'SHA-1',56:'SHA-224, SHA3-224',64:'SHA-256, SHA3-256',96:'SHA-384',128:'SHA-512, Whirlpool'};if(m[n])r.push(n+' hex chars: '+m[n])}
+  if(/^\$2[abxy]\$\d\d\$.{53}$/.test(v))r.push('bcrypt (good, slow by design)');
+  if(/^\$argon2(id|i|d)\$/.test(v))r.push('Argon2 (best current choice)');
+  if(/^\$6\$/.test(v))r.push('SHA-512 crypt (Linux /etc/shadow)');
+  if(/^\$5\$/.test(v))r.push('SHA-256 crypt (Linux /etc/shadow)');
+  if(/^\$1\$/.test(v))r.push('MD5 crypt (obsolete)');
+  if(/^\$pbkdf2/.test(v))r.push('PBKDF2');
+  if(/^[A-Za-z0-9+\/]{27}=$/.test(v)||/^[A-Za-z0-9+\/]{28}$/.test(v))r.push('Possibly Base64 of a 20-byte SHA-1');
+  if(/^[A-Za-z0-9+\/]{43}=$/.test(v))r.push('Possibly Base64 of a 32-byte SHA-256');
+  if(isHex&&(n===32||n===40))r.push('Weak for passwords: fast hashes can be brute-forced. Prefer bcrypt or Argon2.');
+  o.textContent=r.length?r.join('\n'):'No match. Check for stray characters or whitespace.';
+};
+})();
+</script>
+</body>
+</html>
